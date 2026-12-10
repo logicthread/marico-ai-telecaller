@@ -74,7 +74,8 @@ class MmsTTS(TTS):
         import os
         import torch
         dev = os.environ.get("MMS_DEVICE", "auto")
-        self.device = ("mps" if torch.backends.mps.is_available() else "cpu") if dev == "auto" else dev
+        self.device = (("cuda" if torch.cuda.is_available() else "mps" if torch.backends.mps.is_available() else "cpu")
+                       if dev == "auto" else dev)
         self._models: dict[str, tuple] = {}
         self._lock = threading.Lock()
         self._uroman = None
