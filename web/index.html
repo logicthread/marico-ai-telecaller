@@ -1,0 +1,403 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>AI Telecaller Console</title>
+<style>
+:root{
+  --bg:#f6f5f1; --panel:#fff; --ink:#1d1d1b; --muted:#6b6a65; --line:#e4e2db;
+  --accent:#0f6b4f; --accent-soft:#e3f1ec; --warn:#a35a00; --warn-soft:#fbf0e1;
+  --bad:#a52a2a; --bad-soft:#f8e6e6; --agent:#eef3f8; --you:#f1efe8;
+}
+@media (prefers-color-scheme: dark){
+  :root{ --bg:#141413; --panel:#1d1d1b; --ink:#ecebe6; --muted:#9a988f; --line:#2e2d2a;
+    --accent:#4cc29a; --accent-soft:#183a2f; --warn:#e8a54a; --warn-soft:#3a2c16;
+    --bad:#ef7b7b; --bad-soft:#3d1c1c; --agent:#1f2a35; --you:#2a2925; }
+}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:14px/1.45 system-ui,-apple-system,"Segoe UI",sans-serif}
+header{display:flex;align-items:center;gap:12px;padding:12px 18px;border-bottom:1px solid var(--line);background:var(--panel);flex-wrap:wrap}
+header h1{font-size:16px;margin:0 8px 0 0}
+.badge{font-size:12px;padding:3px 8px;border-radius:999px;background:var(--you);color:var(--muted);white-space:nowrap}
+.badge b{color:var(--ink);font-weight:600}
+.badge.ok{background:var(--accent-soft);color:var(--accent)}
+.badge.warn{background:var(--warn-soft);color:var(--warn)}
+.badge.bad{background:var(--bad-soft);color:var(--bad)}
+main{display:grid;grid-template-columns:280px 1fr 360px;gap:0;height:calc(100vh - 53px)}
+section{overflow:auto;padding:14px}
+section+section{border-left:1px solid var(--line)}
+h2{font-size:12px;text-transform:uppercase;letter-spacing:.06em;color:var(--muted);margin:4px 0 8px}
+input[type=search],input[type=text]{width:100%;padding:8px 10px;border:1px solid var(--line);border-radius:8px;background:var(--panel);color:var(--ink);font:inherit}
+.rlist{margin-top:8px}
+.r{padding:8px 10px;border-radius:8px;cursor:pointer;border:1px solid transparent}
+.r:hover{background:var(--you)}
+.r.sel{border-color:var(--accent);background:var(--accent-soft)}
+.r .n{font-weight:600}
+.r .m{font-size:12px;color:var(--muted)}
+.r.dnc .n{text-decoration:line-through;color:var(--muted)}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:12px;margin-bottom:12px}
+.kv{display:grid;grid-template-columns:auto 1fr;gap:2px 10px;font-size:13px}
+.kv span:nth-child(odd){color:var(--muted)}
+button{font:inherit;border:1px solid var(--line);background:var(--panel);color:var(--ink);padding:8px 14px;border-radius:8px;cursor:pointer}
+button.primary{background:var(--accent);border-color:var(--accent);color:#fff;font-weight:600}
+button.danger{color:var(--bad);border-color:var(--bad)}
+button:disabled{opacity:.45;cursor:not-allowed}
+#center{display:flex;flex-direction:column;padding:0}
+#transcript{flex:1;overflow:auto;padding:16px 18px;display:flex;flex-direction:column;gap:10px}
+.msg{max-width:78%;padding:9px 12px;border-radius:12px;white-space:pre-wrap}
+.msg.agent{background:var(--agent);align-self:flex-start;border-bottom-left-radius:4px}
+.msg.you{background:var(--you);align-self:flex-end;border-bottom-right-radius:4px}
+.msg.sys{align-self:center;font-size:12px;color:var(--muted);background:none;padding:2px}
+.msg .meta{display:block;font-size:11px;color:var(--muted);margin-top:4px}
+.msg.speaking{outline:2px solid var(--accent)}
+#controls{border-top:1px solid var(--line);padding:12px 16px;background:var(--panel);display:flex;flex-direction:column;gap:10px}
+.row{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+#mic{width:64px;height:64px;border-radius:50%;font-size:24px;padding:0;border:2px solid var(--accent);color:var(--accent);background:var(--panel)}
+#mic.rec{background:var(--bad);border-color:var(--bad);color:#fff;animation:pulse 1.2s infinite}
+#mic.busy{border-style:dashed}
+@keyframes pulse{50%{box-shadow:0 0 0 8px var(--bad-soft)}}
+#status{color:var(--muted);font-size:13px;flex:1;min-width:160px}
+#meter{height:4px;background:var(--line);border-radius:2px;overflow:hidden;width:120px}
+#meter i{display:block;height:100%;width:0;background:var(--accent);transition:width .08s}
+label.tog{display:flex;gap:6px;align-items:center;font-size:13px;color:var(--muted);cursor:pointer}
+table{width:100%;border-collapse:collapse;font-size:13px}
+td,th{padding:5px 4px;border-bottom:1px solid var(--line);text-align:left;vertical-align:top}
+td.num,th.num{text-align:right;font-variant-numeric:tabular-nums}
+.total{font-weight:700;font-size:15px}
+.ev{font-size:12px;padding:6px 8px;border-radius:6px;background:var(--you);margin-bottom:6px}
+.ev b{text-transform:uppercase;font-size:11px;letter-spacing:.04em}
+.tr{font:12px/1.4 ui-monospace,Menlo,monospace;padding:4px 0;border-bottom:1px dashed var(--line);word-break:break-word}
+.tr.err{color:var(--bad)}
+pre{font:12px/1.4 ui-monospace,Menlo,monospace;background:var(--you);padding:10px;border-radius:8px;overflow:auto;white-space:pre-wrap;margin:0}
+details summary{cursor:pointer;color:var(--muted);font-size:12px;margin:6px 0}
+.empty{color:var(--muted);font-size:13px}
+@media (max-width:1000px){main{grid-template-columns:1fr;height:auto}section+section{border-left:0;border-top:1px solid var(--line)}#transcript{min-height:50vh}}
+</style>
+</head>
+<body>
+<header>
+  <h1>AI Telecaller · Marico GT</h1>
+  <span class="badge" id="b-stt">STT …</span>
+  <span class="badge" id="b-llm">LLM …</span>
+  <span class="badge" id="b-tts">TTS …</span>
+  <span class="badge" id="b-warm">warming up…</span>
+  <span class="badge" id="b-keys"></span>
+</header>
+<main>
+  <section id="left">
+    <h2>Retailers · priority order</h2>
+    <input type="search" id="q" placeholder="Search name, city, language, ID">
+    <div class="rlist" id="rlist"></div>
+  </section>
+
+  <section id="center">
+    <div id="transcript"><div class="msg sys">Pick a retailer and press Call. You play the retailer.</div></div>
+    <div id="controls">
+      <div class="row">
+        <button class="primary" id="call" disabled>📞 Call</button>
+        <button class="danger" id="hang" disabled>Hang up</button>
+        <button id="mic" disabled title="Click to talk, click again to send">🎙</button>
+        <div id="meter"><i></i></div>
+        <span id="status">Idle</span>
+      </div>
+      <div class="row">
+        <label class="tog"><input type="checkbox" id="handsfree" checked> Hands-free (auto-detect when you stop talking)</label>
+        <label class="tog"><input type="checkbox" id="bargein"> Barge-in (interrupt agent; use headphones)</label>
+      </div>
+      <div class="row">
+        <input type="text" id="typed" placeholder="…or type what the retailer says and press Enter" disabled>
+      </div>
+    </div>
+  </section>
+
+  <section id="right">
+    <div class="card" id="rcard"><div class="empty">No retailer selected.</div></div>
+    <h2>Live order</h2>
+    <div class="card" id="order"><div class="empty">Empty.</div></div>
+    <h2>Call events</h2>
+    <div id="events"><div class="empty">None yet.</div></div>
+    <details><summary>Tool calls (agent reasoning trail)</summary><div id="trace"></div></details>
+    <details id="recwrap"><summary>Structured order record (JSON for distributor OMS)</summary><pre id="record">—</pre></details>
+  </section>
+</main>
+
+<script>
+const $ = s => document.querySelector(s);
+const esc = s => String(s ?? "").replace(/[&<>"]/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
+const inr = n => "₹" + Number(n || 0).toLocaleString("en-IN");
+
+let CFG = null, RETAILERS = [], sel = null, call = null, curLang = "hi-IN";
+let busy = false, speaking = false;
+
+// ---------- config / retailers ----------
+async function loadConfig(){
+  CFG = await (await fetch("/api/config")).json();
+  $("#b-stt").innerHTML = `STT <b>${esc(CFG.stt.provider)}</b>${CFG.stt.in_browser ? " (browser)" : ""}`;
+  $("#b-tts").innerHTML = `TTS <b>${esc(CFG.tts.provider)}</b>${CFG.tts.in_browser ? " (browser)" : ""}`;
+  $("#b-llm").innerHTML = `LLM <b>${esc(CFG.llm.provider)} · ${esc(CFG.llm.model)}</b>`;
+  const w = CFG.warm, ready = (w.stt || CFG.stt.in_browser) && (w.tts || CFG.tts.in_browser);
+  const bw = $("#b-warm"); bw.textContent = ready ? "models ready" : "loading local models…"; bw.className = "badge " + (ready ? "ok" : "warn");
+  const bk = $("#b-keys");
+  if (!CFG.keys.anthropic){ bk.textContent = "ANTHROPIC_API_KEY missing in .env"; bk.className = "badge bad"; }
+  else {
+    const cloud = [CFG.keys.gemini && "Gemini", CFG.keys.sarvam && "Sarvam"].filter(Boolean);
+    bk.textContent = cloud.length ? `Cloud speech: ${cloud.join(", ")} (local fallback)` : "Speech: local open models only";
+    bk.className = "badge" + (cloud.length ? " ok" : "");
+  }
+  if (!ready) setTimeout(loadConfig, 4000);
+}
+async function loadRetailers(){
+  RETAILERS = await (await fetch("/api/retailers")).json();
+  renderList();
+}
+function renderList(){
+  const q = $("#q").value.toLowerCase();
+  $("#rlist").innerHTML = RETAILERS.filter(r => !q || `${r.retailer_id} ${r.name} ${r.city} ${r.language}`.toLowerCase().includes(q))
+    .map(r => `<div class="r ${sel && sel.retailer_id===r.retailer_id ? "sel":""} ${r.do_not_call ? "dnc":""}" data-id="${r.retailer_id}">
+      <div class="n">${esc(r.name)}</div>
+      <div class="m">${r.retailer_id} · ${esc(r.city)} · ${esc(r.language)}${r.do_not_call ? " · do-not-call" : ` · ${esc(r.window||"")}`}</div></div>`).join("");
+}
+$("#q").oninput = renderList;
+$("#rlist").onclick = e => {
+  const el = e.target.closest(".r"); if (!el || call) return;
+  sel = RETAILERS.find(r => r.retailer_id === el.dataset.id);
+  renderList(); renderCard(); $("#call").disabled = false;
+};
+function renderCard(){
+  if (!sel) return;
+  $("#rcard").innerHTML = `<div class="kv">
+    <span>Retailer</span><span><b>${esc(sel.name)}</b> (${sel.retailer_id})</span>
+    <span>Location</span><span>${esc(sel.city)}, ${esc(sel.state)}</span>
+    <span>Language</span><span>${esc(sel.language)}</span>
+    <span>Outlet</span><span>${esc(sel.outlet_type)} · ${esc(sel.segment)}</span>
+    <span>Distributor</span><span>${sel.distributor_id}</span>
+    <span>Call window</span><span>${esc(sel.window)}</span>
+    ${sel.do_not_call ? `<span>Flag</span><span style="color:var(--bad)">Do-not-call</span>` : ""}</div>`;
+}
+
+// ---------- transcript ----------
+function addMsg(who, text, meta){
+  const d = document.createElement("div");
+  d.className = "msg " + who;
+  d.innerHTML = esc(text) + (meta ? `<span class="meta">${esc(meta)}</span>` : "");
+  $("#transcript").appendChild(d); $("#transcript").scrollTop = 1e9;
+  return d;
+}
+function setStatus(s){ $("#status").textContent = s; }
+
+// ---------- state panels ----------
+function renderState(st){
+  if (!st) return;
+  const c = st.cart;
+  const status = st.order ? `<span class="badge ok">CONFIRMED · ${esc(st.order.order_id)}</span>` :
+    (c.lines.length ? `<span class="badge warn">Draft · not confirmed</span>` : "");
+  $("#order").innerHTML = c.lines.length || st.order ? `
+    <div class="row" style="justify-content:space-between;margin-bottom:6px">${status}
+      <span class="badge ${st.identity_verified ? "ok" : ""}">${st.identity_verified ? "Identity verified" : "Identity not verified"}</span></div>
+    <table><tr><th>Item</th><th class="num">Units</th><th class="num">Value</th></tr>
+    ${(st.order ? st.order.order_lines : c.lines).map(l => `<tr><td>${esc(l.product)} ${esc(l.pack_size)}<br><span class="m" style="color:var(--muted);font-size:12px">${l.sku_id} · ${inr(l.unit_price_inr)}/${esc(l.selling_unit)}</span></td>
+      <td class="num">${l.units}</td><td class="num">${inr(l.line_value_inr)}</td></tr>`).join("")}
+    <tr><td class="total">Total</td><td class="num">${st.order ? st.order.total_units : c.total_units}</td><td class="num total">${inr(st.order ? st.order.order_value_inr : c.total_value_inr)}</td></tr></table>`
+    : `<div class="empty">Empty.</div><div style="margin-top:6px"><span class="badge ${st.identity_verified ? "ok" : ""}">${st.identity_verified ? "Identity verified" : "Identity not verified"}</span></div>`;
+  const evs = st.events.filter(e => e.type !== "identity_check");
+  $("#events").innerHTML = (evs.length ? evs.map(e => `<div class="ev"><b>${esc(e.type.replace(/_/g," "))}</b> · ${esc(e.id)}<br>${
+      esc(e.reason || e.description || e.insight || e.when || "")}${e.when && e.reason ? " · " + esc(e.reason) : ""}</div>`).join("") : `<div class="empty">None yet.</div>`)
+    + (st.outcome ? `<div class="ev"><b>Outcome</b> · ${esc(st.outcome)}</div>` : "")
+    + (st.languages.length > 1 ? `<div class="ev"><b>Languages</b> · ${esc(st.languages.join(" → "))}</div>` : "");
+  $("#trace").innerHTML = st.trace.map(t => `<div class="tr ${t.error ? "err" : ""}">${esc(t.tool)}(${esc(JSON.stringify(t.input))})<br>→ ${esc(JSON.stringify(t.result).slice(0, 260))}</div>`).join("") || `<div class="empty">—</div>`;
+  if (st.order){ $("#record").textContent = JSON.stringify(st.order, null, 2); $("#recwrap").open = true; }
+  if (st.ended) endUI(st.outcome);
+}
+
+// ---------- TTS playback (sentence pipeline) ----------
+let audioEl = null, stopPlayback = false;
+async function speakAll(sentences, bubble){
+  if (!sentences.length) return;
+  speaking = true; stopPlayback = false; bubble && bubble.classList.add("speaking");
+  setStatus("Agent speaking…");
+  if (CFG.tts.in_browser){
+    for (const s of sentences){
+      if (stopPlayback) break;
+      curLang = s.lang;
+      await new Promise(res => { const u = new SpeechSynthesisUtterance(s.text); u.lang = s.lang; u.onend = u.onerror = res; speechSynthesis.speak(u); });
+    }
+  } else {
+    const fetchWav = s => fetch("/api/tts", {method:"POST", headers:{"Content-Type":"application/json"}, body: JSON.stringify(s)})
+      .then(r => r.ok ? r.blob().then(b => ({b, ms: r.headers.get("X-TTS-Ms"), p: r.headers.get("X-TTS-Provider")})) : null);
+    let next = fetchWav(sentences[0]);
+    for (let i = 0; i < sentences.length; i++){
+      const cur = await next;
+      if (i + 1 < sentences.length) next = fetchWav(sentences[i + 1]);   // synthesise ahead while this plays
+      if (stopPlayback) break;
+      if (!cur) continue;
+      curLang = sentences[i].lang;
+      if (i === 0 && bubble) bubble.querySelector(".meta").textContent += ` · tts ${cur.ms} ms (${cur.p})`;
+      await new Promise(res => { audioEl = new Audio(URL.createObjectURL(cur.b)); audioEl.onended = audioEl.onerror = res; audioEl.play().catch(res); });
+    }
+  }
+  speaking = false; bubble && bubble.classList.remove("speaking");
+}
+function interruptAgent(){ stopPlayback = true; if (audioEl) audioEl.pause(); if (window.speechSynthesis) speechSynthesis.cancel(); }
+
+// ---------- agent turns ----------
+async function handleReply(j){
+  if (j.heard && j.heard.text) {
+    const last = [...document.querySelectorAll(".msg.you.pending")].pop();
+    const meta = `${j.heard.lang || ""} · ${j.heard.provider}${j.timings.stt_ms ? ` · stt ${j.timings.stt_ms} ms` : ""}`;
+    if (last){ last.classList.remove("pending"); last.innerHTML = esc(j.heard.text) + `<span class="meta">${esc(meta)}</span>`; }
+    else addMsg("you", j.heard.text, meta);
+  } else {
+    const last = [...document.querySelectorAll(".msg.you.pending")].pop(); if (last) last.remove();
+  }
+  renderState(j.state);
+  if (j.empty){ setStatus("Didn't catch that. Try again."); return; }
+  if (j.reply){
+    const b = addMsg("agent", j.reply, `llm ${j.timings.llm_ms} ms`);
+    await speakAll(j.sentences, b);
+  }
+  if (j.state && j.state.ended) endUI(j.state.outcome);
+  else if (call){ setStatus($("#handsfree").checked ? "Listening…" : "Your turn: click 🎙"); }
+}
+async function sendTurn(form, pendingLabel){
+  if (!call || busy) return;
+  busy = true; $("#mic").classList.add("busy");
+  addMsg("you pending", pendingLabel);
+  setStatus("Thinking…");
+  try {
+    const r = await fetch(`/api/call/${call}/say`, {method:"POST", body: form});
+    const j = await r.json();
+    if (!r.ok) throw new Error(j.detail || r.statusText);
+    await handleReply(j);
+  } catch (e){
+    addMsg("sys", "Error: " + e.message); setStatus("Error. Try again.");
+    const last = [...document.querySelectorAll(".msg.you.pending")].pop(); if (last) last.remove();
+  } finally { busy = false; $("#mic").classList.remove("busy"); }
+}
+$("#typed").onkeydown = e => {
+  if (e.key !== "Enter" || !e.target.value.trim()) return;
+  interruptAgent();
+  const f = new FormData(); f.append("text", e.target.value.trim());
+  addMsgTyped(e.target.value.trim()); e.target.value = "";
+  sendTurnNoPending(f);
+};
+function addMsgTyped(t){ addMsg("you", t, "typed"); }
+async function sendTurnNoPending(form){
+  if (!call || busy) return;
+  busy = true; setStatus("Thinking…");
+  try {
+    const r = await fetch(`/api/call/${call}/say`, {method:"POST", body: form});
+    const j = await r.json(); if (!r.ok) throw new Error(j.detail || r.statusText);
+    j.heard = null; await handleReply(j);
+  } catch (e){ addMsg("sys", "Error: " + e.message); } finally { busy = false; }
+}
+
+$("#call").onclick = async () => {
+  if (!sel) return;
+  // Don't block the call on mic permission; typing still works if the mic is denied.
+  ensureMic().catch(e => addMsg("sys", "Microphone unavailable (" + e.message + "). You can still type the retailer's lines."));
+  $("#call").disabled = true; $("#transcript").innerHTML = "";
+  addMsg("sys", `Dialling ${sel.name} (${sel.retailer_id})…`);
+  curLang = sel.lang_code; setStatus("Connecting…");
+  try {
+    const r = await fetch("/api/call/start", {method:"POST", headers:{"Content-Type":"application/json"}, body: JSON.stringify({retailer_id: sel.retailer_id})});
+    const j = await r.json();
+    if (!r.ok) throw new Error(j.detail || r.statusText);
+    if (j.skipped){ addMsg("sys", j.skipped); $("#call").disabled = false; setStatus("Idle"); return; }
+    call = j.state.call_id;
+    $("#hang").disabled = false; $("#mic").disabled = false; $("#typed").disabled = false;
+    addMsg("sys", "Connected · call " + call);
+    await handleReply(j);
+  } catch (e){ addMsg("sys", "Could not start call: " + e.message); $("#call").disabled = false; setStatus("Idle"); }
+};
+$("#hang").onclick = async () => {
+  if (!call) return;
+  interruptAgent();
+  const st = await (await fetch(`/api/call/${call}/hangup`, {method:"POST"})).json();
+  renderState(st); endUI(st.outcome || "HUNG_UP");
+};
+function endUI(outcome){
+  if (!call) return;
+  addMsg("sys", "Call ended · " + (outcome || ""));
+  call = null; stopRec(false);
+  $("#hang").disabled = true; $("#mic").disabled = true; $("#typed").disabled = true; $("#call").disabled = !sel;
+  setStatus("Idle");
+}
+
+// ---------- microphone capture (16 kHz mono WAV) + simple VAD ----------
+let ctx = null, node = null, recording = false, chunks = [], silenceMs = 0, speechMs = 0, noise = 0.004;
+let recognizer = null;
+async function ensureMic(){
+  if (CFG.stt.in_browser || ctx) return;
+  const stream = await navigator.mediaDevices.getUserMedia({audio:{echoCancellation:true, noiseSuppression:true, channelCount:1}});
+  ctx = new AudioContext({sampleRate:16000});
+  const code = `class Tap extends AudioWorkletProcessor{process(i){if(i[0][0])this.port.postMessage(i[0][0].slice(0));return true}};registerProcessor("tap",Tap)`;
+  await ctx.audioWorklet.addModule(URL.createObjectURL(new Blob([code], {type:"application/javascript"})));
+  node = new AudioWorkletNode(ctx, "tap");
+  ctx.createMediaStreamSource(stream).connect(node);
+  node.port.onmessage = e => onFrame(e.data);
+}
+function onFrame(f){
+  let s = 0; for (const v of f) s += v*v;
+  const rms = Math.sqrt(s / f.length), ms = f.length / ctx.sampleRate * 1000;
+  $("#meter i").style.width = Math.min(100, rms * 900) + "%";
+  if (!call || busy) return;
+  if (speaking && !$("#bargein").checked) return;
+  const loud = rms > Math.max(0.012, noise * 3.5);
+  if (!recording){
+    if (!loud) noise = noise * 0.98 + rms * 0.02;
+    if ($("#handsfree").checked && loud){
+      speechMs += ms;
+      if (speechMs > 120){ if (speaking) interruptAgent(); startRec(); }
+    } else speechMs = 0;
+    return;
+  }
+  chunks.push(f);
+  if ($("#handsfree").checked){
+    silenceMs = loud ? 0 : silenceMs + ms;
+    if (silenceMs > 850) stopRec(true);
+  }
+}
+function startRec(){
+  if (CFG.stt.in_browser) return startBrowserSTT();
+  recording = true; chunks = []; silenceMs = 0; speechMs = 0;
+  $("#mic").classList.add("rec"); setStatus("Recording… (stop talking to send)");
+}
+function stopRec(send){
+  if (!recording) return;
+  recording = false; $("#mic").classList.remove("rec");
+  const n = chunks.reduce((a, c) => a + c.length, 0);
+  if (!send || n < ctx.sampleRate * 0.35){ chunks = []; if (call) setStatus($("#handsfree").checked ? "Listening…" : "Your turn: click 🎙"); return; }
+  const f = new FormData(); f.append("audio", new Blob([wav(chunks, ctx.sampleRate)], {type:"audio/wav"}), "turn.wav");
+  chunks = [];
+  sendTurn(f, "🎙 …");
+}
+function wav(parts, sr){
+  const n = parts.reduce((a, c) => a + c.length, 0), buf = new ArrayBuffer(44 + n * 2), v = new DataView(buf);
+  const w = (o, s) => [...s].forEach((c, i) => v.setUint8(o + i, c.charCodeAt(0)));
+  w(0,"RIFF"); v.setUint32(4, 36 + n*2, true); w(8,"WAVE"); w(12,"fmt "); v.setUint32(16,16,true); v.setUint16(20,1,true); v.setUint16(22,1,true);
+  v.setUint32(24, sr, true); v.setUint32(28, sr*2, true); v.setUint16(32,2,true); v.setUint16(34,16,true); w(36,"data"); v.setUint32(40, n*2, true);
+  let o = 44; for (const p of parts) for (const x of p){ v.setInt16(o, Math.max(-1, Math.min(1, x)) * 0x7fff, true); o += 2; }
+  return buf;
+}
+$("#mic").onclick = async () => {
+  if (!call) return;
+  if (CFG.stt.in_browser) return startBrowserSTT();
+  await ensureMic(); if (ctx.state === "suspended") await ctx.resume();
+  if (recording) stopRec(true); else { interruptAgent(); startRec(); }
+};
+function startBrowserSTT(){
+  const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
+  if (!SR){ addMsg("sys", "This browser has no speech recognition. Use Chrome, or type."); return; }
+  interruptAgent();
+  recognizer = new SR(); recognizer.lang = curLang; recognizer.interimResults = false;
+  $("#mic").classList.add("rec"); setStatus("Listening (browser STT, " + curLang + ")…");
+  recognizer.onresult = e => { const t = e.results[0][0].transcript; const f = new FormData(); f.append("text", t); f.append("lang", curLang); sendTurn(f, t); };
+  recognizer.onend = () => $("#mic").classList.remove("rec");
+  recognizer.start();
+}
+
+loadConfig(); loadRetailers();
+</script>
+</body>
+</html>
